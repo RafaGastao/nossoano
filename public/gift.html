@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Você ganhou um presente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="viewer">
+  <form class="lock" id="lock" hidden>
+    <h1>Esse presente tem senha</h1>
+    <p>Quem te mandou deve ter te passado a senha.</p>
+    <label for="pw" hidden>Senha</label>
+    <input type="password" id="pw" placeholder="Senha" autocomplete="off">
+    <button class="btn big">Abrir</button>
+    <p id="lockmsg" class="err" role="status"></p>
+  </form>
+  <p class="lock" id="loading">Carregando seu presente...</p>
+  <div class="phone" id="phone" hidden><div class="screen" id="screen"></div></div>
+</div>
+<audio id="aud" loop></audio>
+<script src="/player.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const id = location.pathname.split('/')[2];
+async function load() {
+  const res = await fetch('/api/gifts/' + id);
+  $('loading').hidden = true;
+  if (res.status === 401) { $('lock').hidden = false; $('pw').focus(); return; }
+  if (!res.ok) { $('loading').hidden = false; $('loading').textContent = 'Presente não encontrado.'; return; }
+  const g = await res.json();
+  const mu = (f) => `/m/${id}/${f}`;
+  $('lock').hidden = true; $('phone').hidden = false;
+  document.title = g.title || 'Você ganhou um presente';
+  new Player($('screen'), $('aud')).render({ ...g, musicUrl: g.music ? mu(g.music) : null,
+    moments: g.moments.map((m) => ({ ...m, url: m.file ? mu(m.file) : null })) });
+}
+$('lock').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await fetch('/api/gifts/' + id + '/unlock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) });
+  if (r.ok) load(); else $('lockmsg').textContent = 'Senha errada.';
+});
+load();
+}
+</script>
+</body>
+</html>

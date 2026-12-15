@@ -1,0 +1,18 @@
+{
+  "name": "nosso-ano",
+  "version": "1.0.0",
+  "description": "Retrospectiva do ano para dar de presente, com link e QR code",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings server.js"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "multer": "^2.5.0",
+    "qrcode": "^1.5.4"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "private": true
+}

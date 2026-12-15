@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nosso Ano: crie sua retrospectiva de presente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="band"><b>Nosso Ano</b><a href="/" id="newlink" hidden>Criar outro presente</a></header>
+<section class="band hero">
+  <h1 id="h1">Monte uma retrospectiva e dê de presente</h1>
+  <p id="lead">Escolha fotos, vídeos, uma música e escreva o que quiser. No fim sai um link e um QR code: só quem receber consegue abrir.</p>
+</section>
+
+<div class="band">
+<main>
+  <form id="form" novalidate>
+    <section class="card">
+      <h2>Para quem é</h2>
+      <div class="row">
+        <div><label for="from">De</label><input type="text" id="from" maxlength="60" placeholder="Seu nome"></div>
+        <div><label for="to">Para</label><input type="text" id="to" maxlength="60" placeholder="Nome de quem vai receber"></div>
+      </div>
+      <div class="row">
+        <div><label for="title">Título</label><input type="text" id="title" maxlength="80" placeholder="Nosso 2026"></div>
+        <div><label for="year">Ano</label><input type="text" id="year" maxlength="8" inputmode="numeric"></div>
+      </div>
+      <label>Cor do presente</label>
+      <div class="swatches" id="sw"></div>
+    </section>
+
+    <section class="card">
+      <h2>Música de fundo</h2>
+      <label for="yt">Link da música no YouTube</label>
+      <input type="text" id="yt" inputmode="url" placeholder="https://www.youtube.com/watch?v=...">
+      <p id="ytinfo" class="hint">Abra a música no YouTube, toque em Compartilhar, copie o link e cole aqui.</p>
+      <div class="or">ou envie um arquivo</div>
+      <div class="tools">
+        <span class="btn sm ghost file">Escolher MP3<input type="file" id="mus" accept="audio/*"></span>
+        <span id="musname" class="hint">Nenhum arquivo escolhido</span>
+        <button type="button" class="btn sm ghost" id="musdel" hidden>Tirar</button>
+      </div>
+      <p class="hint">A música começa quando a pessoa toca em "Abrir presente".</p>
+    </section>
+
+    <section class="card">
+      <h2>Momentos do ano</h2>
+      <div id="moms"></div>
+      <div class="tools"><button type="button" class="btn sm" id="add">Adicionar momento</button><span class="hint">Até 10 momentos, cada um com uma foto ou vídeo.</span></div>
+    </section>
+
+    <section class="card">
+      <h2>Mensagem final</h2>
+      <label for="msg">O que você quer dizer no fim</label>
+      <textarea id="msg" maxlength="1000" placeholder="Obrigado por cada dia desse ano..."></textarea>
+    </section>
+
+    <section class="card">
+      <h2>Privacidade</h2>
+      <p class="hint" style="margin-top:0">O presente só abre com o link secreto ou o QR code. Se quiser, coloque também uma senha.</p>
+      <label for="pass">Senha (opcional)</label>
+      <input type="password" id="pass" maxlength="100" autocomplete="new-password" placeholder="Deixe vazio para não pedir senha">
+      <p class="hint" id="passnote" hidden>Esse presente já tem senha. Deixe vazio para manter, ou <button type="button" class="btn sm ghost" id="passdel">tirar a senha</button></p>
+    </section>
+
+    <section class="card" id="sendcard">
+      <button class="btn big" id="save">Criar presente</button>
+      <progress id="prog" max="1" value="0" hidden></progress>
+      <p id="status" class="hint" role="status"></p>
+    </section>
+
+    <section class="card" id="sharecard" hidden>
+      <h2>Pronto! Agora é só enviar</h2>
+      <div class="share">
+        <div class="qr" id="qr"></div>
+        <div>
+          <p style="margin:0">Mande o link no WhatsApp ou imprima o QR code num cartão.</p>
+          <div class="link"><code id="url"></code><button type="button" class="btn sm" data-copy="url">Copiar</button></div>
+          <div class="tools"><a class="btn sm ghost" id="open" target="_blank" rel="noopener">Abrir o presente</a><a class="btn sm ghost" id="qrdl" download="qrcode-presente.svg">Baixar QR code</a></div>
+        </div>
+      </div>
+      <div class="warn" id="editbox" hidden>
+        <b>Guarde este link de edição.</b> É o único jeito de mudar o presente depois, e só você deve ter ele:
+        <div class="link"><code id="editurl"></code><button type="button" class="btn sm" data-copy="editurl">Copiar</button></div>
+      </div>
+    </section>
+  </form>
+
+  <div class="side">
+    <div class="phone"><div class="screen" id="screen"></div></div>
+    <p class="hint" style="text-align:center">Assim quem recebe vê. Arraste para o lado ou use as setas.</p>
+  </div>
+</main>
+</div>
+<footer class="band">Os presentes não aparecem em buscas e não existe lista pública: só abre quem tem o link.</footer>
+<audio id="aud" loop></audio>
+
+<script src="/player.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const editId = (location.pathname.match(/^\/e\/([A-Za-z0-9_-]{22})$/) || [])[1];
+const editKey = editId ? location.hash.slice(1) : null;
+const year = String(new Date().getFullYear());
+
+// Estado do formulário. Cada momento: {month, text, file (novo), keep (já salvo), url (prévia), type}
+let st = { from: '', to: '', title: '', year, color: 0, message: '', moments: [{ month: MONTHS[new Date().getMonth()], text: '' }], youtube: null, ytText: '', music: null, keepMusic: null, musicUrl: null, removePass: false };
+const player = new Player($('screen'), $('aud'), (msg) => { $('ytinfo').textContent = msg; $('ytinfo').className = 'hint err'; });
+let ytCheck = 0;
+async function showYt() {
+  const info = $('ytinfo');
+  if (!st.ytText.trim()) { info.className = 'hint'; info.textContent = 'Abra a música no YouTube, toque em Compartilhar, copie o link e cole aqui.'; return; }
+  if (!st.youtube) { info.className = 'hint err'; info.textContent = 'Esse link não parece ser do YouTube.'; return; }
+  info.className = 'hint ok'; info.textContent = 'Música do YouTube adicionada.';
+  const n = ++ytCheck;
+  try {
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + st.youtube));
+    if (n !== ytCheck) return;
+    if (r.ok) info.textContent = 'Música: ' + (await r.json()).title;
+    else if (r.status === 401 || r.status === 403) { info.className = 'hint err'; info.textContent = 'Esse vídeo não deixa tocar fora do YouTube. Escolha outro.'; }
+    else if (r.status === 404 || r.status === 400) { info.className = 'hint err'; info.textContent = 'Vídeo não encontrado. Confira o link.'; }
+  } catch {}
+}
+
+function renderSw() {
+  $('sw').innerHTML = COLORS.map((c, i) => `<button type="button" style="background:linear-gradient(135deg,${c[0]} 50%,${c[1]} 50%)" aria-label="Cor ${i + 1}" aria-pressed="${i == st.color}" data-i="${i}"></button>`).join('');
+}
+function renderMoms() {
+  $('moms').innerHTML = st.moments.map((m, i) => `<div class="mom"><div class="thumb">${m.url ? (m.type === 'video' ? `<video src="${esc(m.url)}" muted></video>` : `<img src="${esc(m.url)}" alt="">`) : 'sem foto'}</div><div>
+    <label for="mon${i}">Mês</label><select id="mon${i}" data-i="${i}" data-k="month">${MONTHS.map((x) => `<option${x === m.month ? ' selected' : ''}>${x}</option>`).join('')}</select>
+    <label for="tx${i}">Texto</label><textarea id="tx${i}" data-i="${i}" data-k="text" maxlength="400" placeholder="O que esse momento significou?">${esc(m.text)}</textarea>
+    <div class="tools"><span class="btn sm ghost file">${m.url ? 'Trocar' : 'Escolher'} foto ou vídeo<input type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime" data-i="${i}"></span><button type="button" class="btn sm ghost" data-del="${i}">Remover</button></div>
+  </div></div>`).join('');
+  $('add').disabled = st.moments.length >= 10;
+}
+let tm;
+function preview() {
+  clearTimeout(tm);
+  tm = setTimeout(() => player.render({ ...st, moments: st.moments }), 200);
+}
+function fill() {
+  for (const k of ['from', 'to', 'title', 'year']) $(k).value = st[k];
+  $('msg').value = st.message;
+  $('yt').value = st.ytText;
+  showYt();
+  $('musname').textContent = st.music ? st.music.name : st.keepMusic ? 'Arquivo de música salvo' : 'Nenhum arquivo escolhido';
+  $('musdel').hidden = !st.music && !st.keepMusic;
+  renderSw(); renderMoms(); preview();
+}
+
+for (const k of ['from', 'to', 'title', 'year']) $(k).addEventListener('input', (e) => { st[k] = e.target.value; preview(); });
+$('msg').addEventListener('input', (e) => { st.message = e.target.value; preview(); });
+$('sw').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { st.color = +b.dataset.i; renderSw(); preview(); } });
+$('moms').addEventListener('input', (e) => { const { i, k } = e.target.dataset; if (k) { st.moments[i][k] = e.target.value; preview(); } });
+$('moms').addEventListener('change', (e) => {
+  const el = e.target, f = el.files && el.files[0];
+  if (!f) return;
+  if (f.size > 60 * 1024 * 1024) { $('status').textContent = f.name + ' passa de 60 MB.'; return; }
+  const m = st.moments[el.dataset.i];
+  if (m.file) URL.revokeObjectURL(m.url);
+  Object.assign(m, { file: f, keep: null, url: URL.createObjectURL(f), type: f.type.startsWith('video') ? 'video' : 'image' });
+  renderMoms(); preview();
+});
+$('moms').addEventListener('click', (e) => { const d = e.target.dataset.del; if (d !== undefined) { st.moments.splice(+d, 1); renderMoms(); preview(); } });
+$('add').onclick = () => { if (st.moments.length < 10) { st.moments.push({ month: 'Dezembro', text: '' }); renderMoms(); preview(); $('tx' + (st.moments.length - 1)).focus(); } };
+$('mus').onchange = (e) => { const f = e.target.files[0]; if (!f) return; st.music = f; st.keepMusic = null; st.musicUrl = URL.createObjectURL(f); st.youtube = null; st.ytText = ''; fill(); };
+$('yt').addEventListener('input', (e) => {
+  st.ytText = e.target.value; st.youtube = youtubeId(st.ytText);
+  if (st.youtube) { st.music = null; st.keepMusic = null; st.musicUrl = null; $('mus').value = ''; $('musname').textContent = 'Nenhum arquivo escolhido'; $('musdel').hidden = true; }
+  showYt(); preview();
+});
+$('musdel').onclick = () => { st.music = null; st.keepMusic = null; st.musicUrl = null; $('mus').value = ''; fill(); };
+$('passdel').onclick = () => { st.removePass = true; $('passnote').hidden = true; };
+document.addEventListener('click', async (e) => {
+  const id = e.target.dataset.copy; if (!id) return;
+  try { await navigator.clipboard.writeText($(id).textContent); e.target.textContent = 'Copiado'; } catch { e.target.textContent = 'Selecione e copie'; }
+  setTimeout(() => (e.target.textContent = 'Copiar'), 1500);
+});
+
+function showShare(r) {
+  $('sharecard').hidden = false;
+  $('url').textContent = r.viewUrl;
+  $('open').href = r.viewUrl;
+  $('qr').innerHTML = r.qrSvg; // SVG gerado pelo nosso servidor
+  $('qrdl').href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(r.qrSvg);
+  if (r.editUrl) { $('editbox').hidden = false; $('editurl').textContent = r.editUrl; }
+}
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!st.to.trim()) { $('status').textContent = 'Diga para quem é o presente.'; $('to').focus(); return; }
+  if (!st.moments.length) { $('status').textContent = 'Adicione pelo menos um momento.'; return; }
+  const fd = new FormData();
+  fd.append('data', JSON.stringify({
+    from: st.from, to: st.to, title: st.title, year: st.year, color: st.color, message: st.message, keepMusic: st.keepMusic, youtube: st.youtube,
+    moments: st.moments.map((m) => ({ month: m.month, text: m.text, keep: m.keep || null })),
+  }));
+  st.moments.forEach((m, i) => { if (m.file) fd.append('media_' + i, m.file); });
+  if (st.music) fd.append('music', st.music);
+  const pass = $('pass').value;
+  if (pass) fd.append('password', pass); else if (st.removePass) fd.append('password', '-');
+
+  const xhr = new XMLHttpRequest();
+  xhr.open(editId ? 'PUT' : 'POST', editId ? '/api/gifts/' + editId : '/api/gifts');
+  if (editId) xhr.setRequestHeader('x-edit-key', editKey);
+  $('save').disabled = true; $('prog').hidden = false; $('prog').value = 0;
+  $('status').textContent = 'Enviando fotos e vídeos...';
+  xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) { $('prog').value = ev.loaded / ev.total; $('status').textContent = `Enviando... ${Math.round(ev.loaded / 1048576)} de ${Math.round(ev.total / 1048576)} MB`; } };
+  xhr.onload = () => {
+    $('save').disabled = false; $('prog').hidden = true;
+    let r = {}; try { r = JSON.parse(xhr.responseText); } catch {}
+    if (xhr.status >= 300) { $('status').textContent = r.error || 'Não deu certo. Tente de novo.'; return; }
+    if (!editId) {
+      // Passa a página para o modo edição, para não criar o presente duas vezes.
+      history.replaceState(null, '', r.editUrl.replace(/^https?:\/\/[^/]+/, ''));
+      location.reload();
+      return;
+    }
+    $('status').textContent = 'Presente salvo.';
+    showShare(r);
+    load();
+  };
+  xhr.onerror = () => { $('save').disabled = false; $('prog').hidden = true; $('status').textContent = 'Sem conexão. Tente de novo.'; };
+  xhr.send(fd);
+});
+
+async function load() {
+  const res = await fetch('/api/gifts/' + editId, { headers: { 'x-edit-key': editKey } });
+  if (!res.ok) {
+    $('h1').textContent = 'Link de edição inválido';
+    $('lead').textContent = 'Confira se você copiou o link de edição inteiro.';
+    $('form').hidden = true; return;
+  }
+  const g = await res.json();
+  const mu = (f) => `/m/${editId}/${f}`;
+  st = { from: g.from, to: g.to, title: g.title, year: g.year, color: g.color, message: g.message, music: null, keepMusic: g.music, musicUrl: g.music ? mu(g.music) : null, youtube: g.youtube || null, ytText: g.youtube ? 'https://youtu.be/' + g.youtube : '', removePass: false,
+    moments: g.moments.map((m) => ({ month: m.month, text: m.text, keep: m.file ? { file: m.file, type: m.type } : null, url: m.file ? mu(m.file) : null, type: m.type })) };
+  $('passnote').hidden = !g.hasPassword;
+  $('pass').value = '';
+  fill();
+  showShare({ ...g, editUrl: location.href });
+}
+
+if (editId) {
+  $('h1').textContent = 'Editar presente';
+  $('lead').textContent = 'Mude o que quiser e salve. O link e o QR code continuam os mesmos.';
+  $('save').textContent = 'Salvar mudanças';
+  $('newlink').hidden = false;
+  load();
+} else fill();
+}
+</script>
+</body>
+</html>
