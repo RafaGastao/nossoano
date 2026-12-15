@@ -16,11 +16,14 @@ Site onde a pessoa monta uma retrospectiva do ano (fotos, vídeos, música e tex
 
 ## Como funciona
 
-- `server.js`: o servidor. Guarda os textos no banco `data/nossoano.db` (SQLite) e as fotos, vídeos e músicas em `data/uploads/<id do presente>/`.
+- `server.js`: o servidor.
+- `storage.js`: onde os presentes ficam guardados. Com as variáveis do Supabase configuradas, os textos vão para a tabela `gifts` do Supabase e as fotos, vídeos e músicas para um bucket privado (`presentes`) do Supabase Storage. Sem elas (no seu computador), tudo fica na pasta `data/` (banco SQLite e mídias em `data/uploads/<id do presente>/`).
 - `public/index.html`: o editor, onde se monta o presente.
 - `public/gift.html`: a página que quem recebe abre pelo link ou QR code.
 - `public/player.js`: desenha as telas do presente (tipo stories) e toca a música, por arquivo ou por link do YouTube. É usado pelas duas páginas.
 - `public/style.css`: o visual.
+
+Cada arquivo pode ter até 50 MB (limite do plano grátis do Supabase).
 
 ## Privacidade
 
@@ -30,24 +33,45 @@ Site onde a pessoa monta uma retrospectiva do ano (fotos, vídeos, música e tex
 - Quem cria recebe um link de edição separado (a chave fica depois do `#`). O servidor guarda só um resumo (hash) dessa chave e da senha.
 - As páginas avisam o Google para não indexar e não mandam o link para outros sites.
 
-## Para colocar no ar
+## Para colocar no ar (Render grátis + Supabase grátis)
 
-Precisa de uma hospedagem que rode Node.js e tenha um disco que não se apaga (Railway, Render com disco, uma VPS etc.). Configure:
+### 1. Supabase (onde ficam os presentes)
 
-- `PORT`: porta (a hospedagem costuma definir sozinha).
-- `DATA_DIR`: pasta do disco permanente, onde ficam o banco e as mídias.
-- `BASE_URL`: endereço do site, por exemplo `https://nossoano.com.br`, para os links e o QR code saírem certos.
+1. Crie uma conta em https://supabase.com e clique em **New project**. Escolha um nome, uma senha do banco (anote, mas o site não usa) e a região **South America (São Paulo)**.
+2. No menu da esquerda, abra **SQL Editor**, cole o texto abaixo e clique em **Run**:
+
+   ```sql
+   create table if not exists public.gifts (
+     id text primary key,
+     edit_hash text not null,
+     pass_hash text,
+     data text not null,
+     created_at text not null,
+     updated_at text not null
+   );
+   alter table public.gifts enable row level security;
+   grant all on public.gifts to service_role;
+   ```
+
+   A tabela fica trancada para o público. Só o servidor, com a chave secreta, consegue ler e gravar.
+3. O bucket `presentes` (privado) para as fotos é criado sozinho na primeira vez que o site liga.
+4. Em **Project Settings > API Keys**, copie a **Secret key** (começa com `sb_secret_`). Se o seu projeto só mostrar as chaves antigas, use a `service_role`. Em **Project Settings > Data API** (ou na página inicial do projeto), copie a **Project URL** (`https://xxxx.supabase.co`).
+
+Nunca coloque a chave secreta no código nem no GitHub: ela vai só nas variáveis do Render.
+
+### 2. Render (onde o site roda)
+
+No Web Service, plano **Free**:
+
+- **Build Command:** `npm ci`
+- **Start Command:** `npm start`
+- Variáveis de ambiente:
+  - `NODE_VERSION` = `22`
+  - `SUPABASE_URL` = a Project URL
+  - `SUPABASE_SECRET_KEY` = a Secret key
+  - `BASE_URL` = o endereço do site (opcional, para os links e o QR code saírem certos)
+- Não precisa de `DATA_DIR` nem de disco.
+
+No plano grátis o site "dorme" quando ninguém usa, e a primeira visita depois disso demora uns 30 segundos para abrir.
 
 Use sempre HTTPS em produção.
-
-## Publicar no Render
-
-O arquivo `render.yaml` já deixa tudo configurado (Node 22, disco permanente em `/var/data`, `DATA_DIR` e `COOKIE_SECRET`).
-
-1. Entre em https://dashboard.render.com e conecte sua conta do GitHub.
-2. Clique em **New > Blueprint** e escolha o repositório `nossoano`.
-3. Confirme. O Render cria o serviço com o disco de 1 GB no plano Starter (o disco não funciona no plano grátis).
-4. Quando terminar, abra o endereço `https://nossoano-xxxx.onrender.com` que aparece no painel.
-5. Opcional: em **Environment**, crie `BASE_URL` com esse endereço (ou com seu domínio próprio).
-
-Cada vez que algo for enviado para a branch `main` no GitHub, o Render publica a nova versão sozinho.

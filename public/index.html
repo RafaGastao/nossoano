@@ -159,7 +159,7 @@ $('moms').addEventListener('input', (e) => { const { i, k } = e.target.dataset; 
 $('moms').addEventListener('change', (e) => {
   const el = e.target, f = el.files && el.files[0];
   if (!f) return;
-  if (f.size > 60 * 1024 * 1024) { $('status').textContent = f.name + ' passa de 60 MB.'; return; }
+  if (f.size > 50 * 1024 * 1024) { $('status').textContent = f.name + ' passa de 50 MB.'; return; }
   const m = st.moments[el.dataset.i];
   if (m.file) URL.revokeObjectURL(m.url);
   Object.assign(m, { file: f, keep: null, url: URL.createObjectURL(f), type: f.type.startsWith('video') ? 'video' : 'image' });

@@ -1,11 +1,10 @@
-# Configuração para o Render (https://render.com).
-# O disco guarda o banco e as fotos/vídeos dos presentes entre reinícios e novas versões.
-# Disco persistente só funciona em plano pago (o mais barato é o "starter").
+# Configuração para o Render (https://render.com), plano grátis.
+# Os presentes e as fotos ficam no Supabase, então não precisa de disco.
 services:
   - type: web
     name: nossoano
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /
@@ -13,11 +12,7 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: DATA_DIR
-        value: /var/data
-      - key: COOKIE_SECRET
-        generateValue: true
-    disk:
-      name: dados
-      mountPath: /var/data
-      sizeGB: 1
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
